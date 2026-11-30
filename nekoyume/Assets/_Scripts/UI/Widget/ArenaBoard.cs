@@ -545,7 +545,8 @@ namespace Nekoyume.UI
                         }
                     );
 
-                    return refreshTicketResponse.PurchaseStatus;
+                    // 응답을 못 받았거나 읽지 못한 경우(onError)에는 계속 폴링한다.
+                    return refreshTicketResponse?.PurchaseStatus ?? PurchaseStatus.PENDING;
                 }
 
                 PurchaseStatus pollingResult = PurchaseStatus.PENDING;
@@ -566,7 +567,8 @@ namespace Nekoyume.UI
                         pollingResult == PurchaseStatus.INVALID_RECIPIENT ||
                         pollingResult == PurchaseStatus.DUPLICATE_TRANSACTION ||
                         pollingResult == PurchaseStatus.TX_FAILED ||
-                        pollingResult == PurchaseStatus.NO_REMAINING_PURCHASE_COUNT)
+                        pollingResult == PurchaseStatus.NO_REMAINING_PURCHASE_COUNT ||
+                        pollingResult == PurchaseStatus.INVALID_SENDER)
                     {
                         NcDebug.LogError("[ArenaBoard] Refresh failed due to an error in polling.");
                         isPollingSuccessful = true; // 실패케이스로 폴링 멈추도록 플래그 설정
@@ -590,7 +592,8 @@ namespace Nekoyume.UI
                         pollingResult == PurchaseStatus.INVALID_RECIPIENT ||
                         pollingResult == PurchaseStatus.DUPLICATE_TRANSACTION ||
                         pollingResult == PurchaseStatus.TX_FAILED ||
-                        pollingResult == PurchaseStatus.NO_REMAINING_PURCHASE_COUNT)
+                        pollingResult == PurchaseStatus.NO_REMAINING_PURCHASE_COUNT ||
+                        pollingResult == PurchaseStatus.INVALID_SENDER)
                     {
                         NcDebug.LogError("[ArenaBoard] Refresh failed due to an error in polling.");
                         isPollingSuccessful = true; // 실패케이스로 폴링 멈추도록 플래그 설정

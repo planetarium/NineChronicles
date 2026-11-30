@@ -669,7 +669,12 @@ namespace Nekoyume
                         sb.AppendLine("            return reader.TokenType switch");
                         sb.AppendLine("            {");
                         sb.AppendLine("                JsonTokenType.Number => (" + schema.Key + ")reader.GetInt32(),");
-                        sb.AppendLine("                JsonTokenType.String => Enum.Parse<" + schema.Key + ">(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString()),");
+                        // 모르는 문자열 값은 JsonException 으로 던진다. 생성된 *ProcessResponse 는
+                        // catch (JsonException) 로 onError 를 부르는데, Enum.Parse 의 ArgumentException 은
+                        // 그 catch 를 빠져나가 호출한 쪽까지 예외가 올라간다(서버가 enum 값을 추가했을 때).
+                        sb.AppendLine("                JsonTokenType.String => Enum.TryParse<" + schema.Key + ">(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString(), out var parsed)");
+                        sb.AppendLine("                    ? parsed");
+                        sb.AppendLine("                    : throw new JsonException($\"Unknown " + schema.Key + " value: {reader.GetString()}\"),");
                         sb.AppendLine("                _ => throw new JsonException(");
                         sb.AppendLine("                    $\"Expected token type to be {string.Join(\" or \", new[] { JsonTokenType.Number, JsonTokenType.String })} but got {reader.TokenType}\")");
                         sb.AppendLine("            };");
