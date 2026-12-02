@@ -75,7 +75,9 @@ namespace GeneratedApiNamespace.ArenaServiceClient{
             return reader.TokenType switch
             {
                 JsonTokenType.Number => (ArenaType)reader.GetInt32(),
-                JsonTokenType.String => Enum.Parse<ArenaType>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString()),
+                JsonTokenType.String => Enum.TryParse<ArenaType>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString(), out var parsed)
+                    ? parsed
+                    : throw new JsonException($"Unknown ArenaType value: {reader.GetString()}"),
                 _ => throw new JsonException(
                     $"Expected token type to be {string.Join(" or ", new[] { JsonTokenType.Number, JsonTokenType.String })} but got {reader.TokenType}")
             };
@@ -185,7 +187,9 @@ namespace GeneratedApiNamespace.ArenaServiceClient{
             return reader.TokenType switch
             {
                 JsonTokenType.Number => (BattleStatus)reader.GetInt32(),
-                JsonTokenType.String => Enum.Parse<BattleStatus>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString()),
+                JsonTokenType.String => Enum.TryParse<BattleStatus>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString(), out var parsed)
+                    ? parsed
+                    : throw new JsonException($"Unknown BattleStatus value: {reader.GetString()}"),
                 _ => throw new JsonException(
                     $"Expected token type to be {string.Join(" or ", new[] { JsonTokenType.Number, JsonTokenType.String })} but got {reader.TokenType}")
             };
@@ -309,6 +313,7 @@ namespace GeneratedApiNamespace.ArenaServiceClient{
         TX_FAILED,
         SUCCESS,
         NO_REMAINING_PURCHASE_COUNT,
+        INVALID_SENDER,
     }
 
     public class PurchaseStatusTypeConverter : JsonConverter<PurchaseStatus>
@@ -324,7 +329,9 @@ namespace GeneratedApiNamespace.ArenaServiceClient{
             return reader.TokenType switch
             {
                 JsonTokenType.Number => (PurchaseStatus)reader.GetInt32(),
-                JsonTokenType.String => Enum.Parse<PurchaseStatus>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString()),
+                JsonTokenType.String => Enum.TryParse<PurchaseStatus>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString(), out var parsed)
+                    ? parsed
+                    : throw new JsonException($"Unknown PurchaseStatus value: {reader.GetString()}"),
                 _ => throw new JsonException(
                     $"Expected token type to be {string.Join(" or ", new[] { JsonTokenType.Number, JsonTokenType.String })} but got {reader.TokenType}")
             };
@@ -542,7 +549,9 @@ namespace GeneratedApiNamespace.ArenaServiceClient{
             return reader.TokenType switch
             {
                 JsonTokenType.Number => (TxStatus)reader.GetInt32(),
-                JsonTokenType.String => Enum.Parse<TxStatus>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString()),
+                JsonTokenType.String => Enum.TryParse<TxStatus>(InvalidEnumMapping.TryGetValue(reader.GetString(), out var validName) ? validName : reader.GetString(), out var parsed)
+                    ? parsed
+                    : throw new JsonException($"Unknown TxStatus value: {reader.GetString()}"),
                 _ => throw new JsonException(
                     $"Expected token type to be {string.Join(" or ", new[] { JsonTokenType.Number, JsonTokenType.String })} but got {reader.TokenType}")
             };
