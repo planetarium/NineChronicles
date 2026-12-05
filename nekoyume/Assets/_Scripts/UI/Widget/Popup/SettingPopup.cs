@@ -342,7 +342,15 @@ namespace Nekoyume.UI
         {
             if (!string.IsNullOrEmpty(privateKeyHex))
             {
-                _privateKey = new PrivateKey(ByteUtil.ParseHex(privateKeyHex));
+                UpdatePrivateKey(new PrivateKey(ByteUtil.ParseHex(privateKeyHex)));
+            }
+        }
+
+        public void UpdatePrivateKey(PrivateKey privateKey)
+        {
+            if (privateKey is not null)
+            {
+                _privateKey = privateKey;
             }
         }
 

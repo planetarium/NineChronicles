@@ -70,7 +70,8 @@ For contributions related to **lib9c**, refer to the [lib9c repository](https://
 Command Line Options
 -------------
 
- - `--private-key`       : private key to use.
+ - `--private-key`       : private key to use. Deprecated: the value is visible in the process argv.
+ - `--private-key-stdin` : read 32 raw private key bytes from stdin (recommended; the launcher writes them and closes the pipe).
  - `--keystore-path`     : path to store private key.
  - `--host`              : host name.
  - `--port`              : port name.
@@ -119,10 +120,12 @@ To use the above command line options on Unity Editor or on build player, `Asset
 
 ```
 {
-   "privateKey": "",
    "noMiner": false,
 }
 ```
+
+`privateKey` in `clo.json` still works but is deprecated: it stores the key in
+plaintext on disk and the client logs a warning. Prefer `--private-key-stdin`.
 
 #### Local Setup Guide for `clo.json`
 
