@@ -114,13 +114,12 @@ namespace Nekoyume.Game.Scene
             // NOTE: Try to sign in with the first registered key
             //       if the CommandLineOptions.PrivateKey is empty in mobile.
             if (Platform.IsMobilePlatform() &&
-                string.IsNullOrEmpty(CommandLineOptions.PrivateKey) &&
+                !CommandLineOptions.HasPrivateKey &&
                 KeyManager.Instance.TrySigninWithTheFirstRegisteredKey())
             {
                 NcDebug.Log("[LoginScene] Start()... CommandLineOptions.PrivateKey is empty in mobile." +
                     " Set cached private key instead.");
-                CommandLineOptions.PrivateKey =
-                    KeyManager.Instance.SignedInPrivateKey.ToHexWithZeroPaddings();
+                CommandLineOptions.SetPrivateKey(KeyManager.Instance.SignedInPrivateKey);
             }
 
             yield return game.InitializeL10N();
@@ -190,9 +189,7 @@ namespace Nekoyume.Game.Scene
             //       The planetId is null because it is not initialized yet. It will be
             //       updated after initialize Agent.
             game.InitializeAnalyzer(
-                CommandLineOptions.PrivateKey is null
-                    ? null
-                    : PrivateKey.FromString(CommandLineOptions.PrivateKey).Address,
+                CommandLineOptions.GetPrivateKey()?.Address,
                 null,
                 CommandLineOptions.RpcServerHost);
             game.Analyzer.Track("Unity/Started");
@@ -478,7 +475,16 @@ namespace Nekoyume.Game.Scene
             var loginSystem = Widget.Find<LoginSystem>();
             if (Application.isBatchMode)
             {
-                loginSystem.Show(CommandLineOptions.PrivateKey);
+                var privateKey = CommandLineOptions.GetPrivateKey();
+                if (privateKey is not null)
+                {
+                    loginSystem.Show(privateKey);
+                }
+                else
+                {
+                    loginSystem.Show(CommandLineOptions.PrivateKey);
+                }
+
                 await game.AgentInitialize(false, loginCallback).ToUniTask();
                 return;
             }
@@ -502,10 +508,18 @@ namespace Nekoyume.Game.Scene
                 if (!KeyManager.Instance.TrySigninWithTheFirstRegisteredKey())
                 {
                     NcDebug.Log("[LoginScene] CoLoginPc()... LoginSystem.TryLoginWithLocalPpk() is false.");
-                    introScreen.Show(
-                        CommandLineOptions.KeyStorePath,
-                        CommandLineOptions.PrivateKey,
-                        null);
+                    var privateKey = CommandLineOptions.GetPrivateKey();
+                    if (privateKey is not null)
+                    {
+                        introScreen.Show(CommandLineOptions.KeyStorePath, privateKey, null);
+                    }
+                    else
+                    {
+                        introScreen.Show(
+                            CommandLineOptions.KeyStorePath,
+                            CommandLineOptions.PrivateKey,
+                            null);
+                    }
                 }
 
                 NcDebug.Log("[LoginScene] CoLoginPc()... WaitUntil KeyManager.Instance.IsSignedIn.");
@@ -513,7 +527,7 @@ namespace Nekoyume.Game.Scene
                 NcDebug.Log("[LoginScene] CoLoginPc()... WaitUntil KeyManager.Instance.IsSignedIn. Done.");
 
                 // NOTE: Update CommandlineOptions.PrivateKey finally.
-                CommandLineOptions.PrivateKey = KeyManager.Instance.SignedInPrivateKey.ToHexWithZeroPaddings();
+                CommandLineOptions.SetPrivateKey(KeyManager.Instance.SignedInPrivateKey);
                 NcDebug.Log($"[LoginScene] CoLoginPc()... CommandLineOptions.PrivateKey updated to ({KeyManager.Instance.SignedInAddress}).");
             }
 
@@ -607,7 +621,7 @@ namespace Nekoyume.Game.Scene
             game.CurrentSocialEmail = email ?? string.Empty;
 
             // Update CommandlineOptions.PrivateKey finally.
-            CommandLineOptions.PrivateKey = KeyManager.Instance.SignedInPrivateKey.ToHexWithZeroPaddings();
+            CommandLineOptions.SetPrivateKey(KeyManager.Instance.SignedInPrivateKey);
             NcDebug.Log($"[LoginScene] CoLoginMobile()... CommandLineOptions.PrivateKey updated to ({KeyManager.Instance.SignedInAddress}).");
 
             await game.AgentInitialize(true, loginCallback).ToUniTask();
@@ -807,7 +821,7 @@ namespace Nekoyume.Game.Scene
                 var pk = KeyManager.Instance.SignedInPrivateKey;
 
                 // NOTE: Update CommandlineOptions.PrivateKey.
-                CommandLineOptions.PrivateKey = pk.ToHexWithZeroPaddings();
+                CommandLineOptions.SetPrivateKey(pk);
                 NcDebug.Log($"[LoginScene] CoLogin()... CommandLineOptions.PrivateKey updated to ({pk.Address}).");
 
                 // NOTE: Check PlanetContext.CanSkipPlanetSelection.
@@ -831,9 +845,7 @@ namespace Nekoyume.Game.Scene
                 }
 
                 // TODO: UniTask등을 이용해서 리턴값을 받아서 처리하는 방법으로 변경할 수 있음 좋을듯
-                introScreen.SetData(CommandLineOptions.KeyStorePath,
-                    pk.ToHexWithZeroPaddings(),
-                    planetContext);
+                introScreen.SetData(CommandLineOptions.KeyStorePath, pk, planetContext);
             }
             else
             {
@@ -841,10 +853,18 @@ namespace Nekoyume.Game.Scene
                 // NOTE: If we need to cover the Multiplanetary context on non-mobile platform,
                 //       we need to reconsider the invoking the IntroScreen.Show(pkPath, pk, planetContext)
                 //       in here.
-                introScreen.SetData(
-                    CommandLineOptions.KeyStorePath,
-                    CommandLineOptions.PrivateKey,
-                    planetContext);
+                var privateKey = CommandLineOptions.GetPrivateKey();
+                if (privateKey is not null)
+                {
+                    introScreen.SetData(CommandLineOptions.KeyStorePath, privateKey, planetContext);
+                }
+                else
+                {
+                    introScreen.SetData(
+                        CommandLineOptions.KeyStorePath,
+                        CommandLineOptions.PrivateKey,
+                        planetContext);
+                }
             }
         }
 
@@ -854,16 +874,14 @@ namespace Nekoyume.Game.Scene
 
             NcDebug.Log("[LoginScene] CoLogin()... Has pledged account.");
             var pk = KeyManager.Instance.SignedInPrivateKey;
-            introScreen.Show(CommandLineOptions.KeyStorePath,
-                pk.ToHexWithZeroPaddings(),
-                planetContext);
+            introScreen.Show(CommandLineOptions.KeyStorePath, pk, planetContext);
 
             NcDebug.Log("[LoginScene] CoLogin()... WaitUntil introScreen.OnClickStart.");
             await introScreen.OnClickStart.AsObservable().First().ToUniTask();
             NcDebug.Log("[LoginScene] CoLogin()... WaitUntil introScreen.OnClickStart. Done.");
 
             // NOTE: Update CommandlineOptions.PrivateKey finally.
-            CommandLineOptions.PrivateKey = pk.ToHexWithZeroPaddings();
+            CommandLineOptions.SetPrivateKey(pk);
             NcDebug.Log($"[LoginScene] CoLogin()... CommandLineOptions.PrivateKey finally updated to ({pk.Address}).");
 
             await game.AgentInitialize(true, loginCallback).ToUniTask();

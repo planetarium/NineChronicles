@@ -1,16 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CommandLine;
+using Libplanet.Crypto;
 using Nekoyume.Multiplanetary;
 using UnityEngine;
-
-#if UNITY_EDITOR || !UNITY_ANDROID
-using System.IO;
-#endif
 
 namespace Nekoyume.Helper
 {
@@ -38,6 +36,11 @@ namespace Nekoyume.Helper
         private string _selectedPlanetId;
 
         private string privateKey;
+
+        private bool privateKeyStdin;
+
+        // stdin으로 받은 키는 문자열을 거치지 않고 PrivateKey로만 보관한다.
+        private PrivateKey privateKeyValue;
 
         // null이면 Web3KeyStore.DefaultStore 따름
         private string keyStorePath;
@@ -180,6 +183,51 @@ namespace Nekoyume.Helper
                 privateKey = value;
                 Empty = false;
             }
+        }
+
+        /// <summary>
+        /// Reads 32 raw private key bytes from stdin instead of taking the key
+        /// through argv. The launcher writes exactly 32 bytes and closes the pipe.
+        /// </summary>
+        [Option("private-key-stdin", Required = false,
+            HelpText = "Read 32 raw private key bytes from stdin.")]
+        public bool PrivateKeyStdin
+        {
+            get => privateKeyStdin;
+            set
+            {
+                privateKeyStdin = value;
+                Empty = false;
+            }
+        }
+
+        /// <summary>
+        /// Key received through <see cref="PrivateKeyStdin"/>, or the legacy
+        /// <see cref="PrivateKey"/> string parsed on demand. Prefer this over
+        /// the string property: it never materializes a managed string for the
+        /// stdin path.
+        /// </summary>
+        public PrivateKey GetPrivateKey()
+        {
+            if (privateKeyValue is not null)
+            {
+                return privateKeyValue;
+            }
+
+            return string.IsNullOrEmpty(privateKey) ? null : new PrivateKey(privateKey);
+        }
+
+        public bool HasPrivateKey =>
+            privateKeyValue is not null || !string.IsNullOrEmpty(privateKey);
+
+        /// <summary>
+        /// Stores a key that came from a non-string source (stdin or the key
+        /// store) and clears the deprecated string so it cannot be logged.
+        /// </summary>
+        public void SetPrivateKey(PrivateKey key)
+        {
+            privateKeyValue = key;
+            privateKey = null;
         }
 
         [Option("keystore-path", Required = false, HelpText = "The keystore path.")]
@@ -770,6 +818,13 @@ namespace Nekoyume.Helper
                 var optAttr = Attribute.GetCustomAttribute(property, typeof(OptionAttribute)) as OptionAttribute;
                 if (optAttr != null && property.GetValue(this) != null)
                 {
+                    // Never let the raw key reach Player.log / log sinks.
+                    if (optAttr.LongName == "private-key")
+                    {
+                        result += $"[{optAttr.LongName}]    <redacted>\n";
+                        continue;
+                    }
+
                     if (property.PropertyType.ToString() == "System.Collections.Generic.IEnumerable`1[System.String]")
                     {
                         var value = property.GetValue(this) as string[];
@@ -800,6 +855,17 @@ namespace Nekoyume.Helper
             var options = CommandLineParser.GetCommandLineOptions<CommandLineOptions>();
             if (options != null && !options.Empty)
             {
+                if (options.PrivateKeyStdin)
+                {
+                    options.privateKeyValue = StdinPrivateKey.Load();
+                }
+                else if (!string.IsNullOrEmpty(options.PrivateKey))
+                {
+                    NcDebug.LogWarning(
+                        "[CommandLineOptions] --private-key is deprecated: the key is " +
+                        "visible in the process argv. Use --private-key-stdin.");
+                }
+
                 NcDebug.Log($"Get options from commandline.");
                 return options;
             }
@@ -816,7 +882,16 @@ namespace Nekoyume.Helper
             if (File.Exists(localPath))
             {
                 NcDebug.Log($"Get options from local: {localPath}");
-                return JsonSerializer.Deserialize<CommandLineOptions>(File.ReadAllText(localPath), JsonOptions);
+                var localOptions = JsonSerializer.Deserialize<CommandLineOptions>(
+                    File.ReadAllText(localPath), JsonOptions);
+                if (!string.IsNullOrEmpty(localOptions?.PrivateKey))
+                {
+                    NcDebug.LogWarning(
+                        $"[CommandLineOptions] privateKey in {localPath} is deprecated: " +
+                        "the key is stored in plaintext on disk. Use --private-key-stdin.");
+                }
+
+                return localOptions;
             }
 #endif
 

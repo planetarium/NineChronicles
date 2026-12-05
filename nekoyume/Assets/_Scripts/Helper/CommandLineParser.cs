@@ -1,7 +1,7 @@
 using CommandLine;
 using CommandLine.Text;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Nekoyume.Helper
@@ -12,11 +12,11 @@ namespace Nekoyume.Helper
         {
             var args = Environment.GetCommandLineArgs();
 
-            // args may contain raw private key string. like "--private-key={private-key}".
-            // and, WE MUST DO NOT LOG PRIVATE KEY.
-            var filteredArgs = args.Where(str =>
-                !str.Contains("private")).ToList();
-            var argsString = string.Join(" ", filteredArgs);
+            // args may contain the raw private key, either as
+            // "--private-key={key}" or as two tokens ("--private-key" "{key}").
+            // Redact the value itself; filtering only tokens that contain
+            // "private" leaks the separate value token.
+            var argsString = string.Join(" ", RedactArgs(args));
             NcDebug.Log($"[CommandLineParser] GetCommandLineOptions<{typeof(T).Name}> invoked" +
                 $" with {argsString}");
 
@@ -29,6 +29,45 @@ namespace Nekoyume.Helper
 
             result.WithNotParsed(_ => NcDebug.Log(HelpText.AutoBuild(result)));
             return null;
+        }
+
+        private static IEnumerable<string> RedactArgs(string[] args)
+        {
+            for (var i = 0; i < args.Length; i++)
+            {
+                var arg = args[i];
+                if (arg.Equals("--private-key", StringComparison.OrdinalIgnoreCase))
+                {
+                    yield return arg;
+                    if (i + 1 < args.Length)
+                    {
+                        yield return "<redacted>";
+                        i++;
+                    }
+
+                    continue;
+                }
+
+                if (arg.StartsWith("--private-key=", StringComparison.OrdinalIgnoreCase))
+                {
+                    yield return "--private-key=<redacted>";
+                    continue;
+                }
+
+                if (arg.Equals("--private-key-stdin", StringComparison.OrdinalIgnoreCase))
+                {
+                    yield return arg;
+                    continue;
+                }
+
+                if (arg.IndexOf("private", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    yield return "<redacted>";
+                    continue;
+                }
+
+                yield return arg;
+            }
         }
     }
 }

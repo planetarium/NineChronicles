@@ -113,6 +113,7 @@ namespace Nekoyume.UI
 
         private string _keyStorePath;
         private string _privateKey;
+        private PrivateKey _privateKeyValue;
         private PlanetContext _planetContext;
         private bool _isSetGuestPrivateKey = false;
 
@@ -389,6 +390,31 @@ namespace Nekoyume.UI
         {
             _keyStorePath = keyStorePath;
             _privateKey = privateKey;
+            _privateKeyValue = null;
+            _planetContext = planetContext;
+            ApplyPlanetContext(_planetContext);
+
+            if (SigninContext.HasLatestSignedInSocialType || SigninContext.HasSignedWithKeyImport)
+            {
+                NcDebug.Log(
+                    "[IntroScreen] SetData: SigninContext.HasLatestSignedInSocialType is true");
+                startButtonGO.SetActive(true);
+                socialButtonsGO.SetActive(false);
+            }
+            else
+            {
+                NcDebug.Log(
+                    "[IntroScreen] SetData: SigninContext.HasLatestSignedInSocialType is false");
+                startButtonGO.SetActive(false);
+                socialButtonsGO.SetActive(true);
+            }
+        }
+
+        public void SetData(string keyStorePath, PrivateKey privateKey, PlanetContext planetContext)
+        {
+            _keyStorePath = keyStorePath;
+            _privateKey = null;
+            _privateKeyValue = privateKey;
             _planetContext = planetContext;
             ApplyPlanetContext(_planetContext);
 
@@ -418,9 +444,19 @@ namespace Nekoyume.UI
 
         public void Show(string keyStorePath, string privateKey, PlanetContext planetContext)
         {
-            Analyzer.Instance.Track("Unity/Intro/Show");
-
             SetData(keyStorePath, privateKey, planetContext);
+            ShowInternal();
+        }
+
+        public void Show(string keyStorePath, PrivateKey privateKey, PlanetContext planetContext)
+        {
+            SetData(keyStorePath, privateKey, planetContext);
+            ShowInternal();
+        }
+
+        private void ShowInternal()
+        {
+            Analyzer.Instance.Track("Unity/Intro/Show");
 
 #if RUN_ON_MOBILE
             pcContainer.SetActive(false);
@@ -432,7 +468,14 @@ namespace Nekoyume.UI
 #else
             pcContainer.SetActive(true);
             mobileContainer.SetActive(false);
-            Find<LoginSystem>().Show(_privateKey);
+            if (_privateKeyValue is not null)
+            {
+                Find<LoginSystem>().Show(_privateKeyValue);
+            }
+            else
+            {
+                Find<LoginSystem>().Show(_privateKey);
+            }
 #endif
         }
 
