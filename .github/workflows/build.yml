@@ -70,7 +70,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: 3.11.0
+          python-version: '3.11'
 
       - name: Debug - Tree view of build directory before moving
         run: |
