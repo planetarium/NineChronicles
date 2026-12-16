@@ -447,11 +447,11 @@
       }
     },
     "com.unity.uiextensions": {
-      "version": "https://github.com/JohannesDeml/unity-ui-extensions.git#2.2.7",
+      "version": "2.2.7",
       "depth": 0,
-      "source": "git",
+      "source": "registry",
       "dependencies": {},
-      "hash": "136c081a87fb810006c20d69a1405e4b14f5ed0a"
+      "url": "https://package.openupm.com"
     },
     "com.yasirkula.ingamedebugconsole": {
       "version": "https://github.com/yasirkula/UnityIngameDebugConsole.git",

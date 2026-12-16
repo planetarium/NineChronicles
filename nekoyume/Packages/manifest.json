@@ -36,7 +36,7 @@
     "com.unity.timeline": "1.7.7",
     "com.unity.toolchain.macos-arm64-linux-x86_64": "2.0.4",
     "com.unity.ugui": "1.0.0",
-    "com.unity.uiextensions": "https://github.com/JohannesDeml/unity-ui-extensions.git#2.2.7",
+    "com.unity.uiextensions": "2.2.7",
     "com.yasirkula.ingamedebugconsole": "https://github.com/yasirkula/UnityIngameDebugConsole.git",
     "com.yasirkula.nativegallery": "https://github.com/yasirkula/UnityNativeGallery.git",
     "com.yasirkula.nativeshare": "https://github.com/yasirkula/UnityNativeShare.git",
@@ -72,5 +72,13 @@
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0"
   },
-  "scopedRegistries": []
+  "scopedRegistries": [
+    {
+      "name": "package.openupm.com",
+      "url": "https://package.openupm.com",
+      "scopes": [
+        "com.unity.uiextensions"
+      ]
+    }
+  ]
 }
