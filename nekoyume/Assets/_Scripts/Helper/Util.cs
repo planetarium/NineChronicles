@@ -48,6 +48,8 @@ namespace Nekoyume.Helper
 
         private static Dictionary<string, byte[]> CachedDownloadTexturesRaw = new();
 
+        private static ImageDiskCache _imageDiskCache;
+
         public const float GridScrollerAdjustCellCount = 20;
 
         public static double BlockInterval => Blockchain.Policy.BlockPolicySource.BlockInterval.TotalSeconds;
@@ -690,6 +692,15 @@ namespace Nekoyume.Helper
             return encoded;
         }
 
+        // Application의 경로는 메인 스레드에서만 읽을 수 있어, 다운로드를 시작하기 전에 정해 둔다.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void InitializeImageDiskCache()
+        {
+            var cache = new ImageDiskCache(Path.Combine(Application.temporaryCachePath, "images"));
+            _imageDiskCache = cache;
+            UniTask.RunOnThreadPool(cache.Prune, configureAwait: false).Forget();
+        }
+
         public static async UniTask<Sprite> DownloadTexture(string url)
         {
             if (CachedDownloadTextures.TryGetValue(url, out var cachedTexture))
@@ -756,6 +767,17 @@ namespace Nekoyume.Helper
                 return cachedTexture;
             }
 
+            var cache = ImageDiskCache.IsCacheable(url) ? _imageDiskCache : null;
+            if (cache != null)
+            {
+                var saved = await UniTask.RunOnThreadPool(() => cache.Load(url));
+                if (saved != null)
+                {
+                    CachedDownloadTexturesRaw.TryAdd(url, saved);
+                    return saved;
+                }
+            }
+
             var req = UnityWebRequestTexture.GetTexture(url);
             req = await req.SendWebRequest();
 
@@ -773,6 +795,11 @@ namespace Nekoyume.Helper
 
             var data = ((DownloadHandlerTexture)req.downloadHandler).data;
             CachedDownloadTexturesRaw.TryAdd(url, data);
+            if (cache != null)
+            {
+                UniTask.RunOnThreadPool(() => cache.Save(url, data), configureAwait: false).Forget();
+            }
+
             return data;
         }
 
