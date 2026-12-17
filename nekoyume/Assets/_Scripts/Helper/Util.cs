@@ -722,6 +722,11 @@ namespace Nekoyume.Helper
 
             try
             {
+                if (_imageDiskCache != null && ImageDiskCache.IsCacheable(url))
+                {
+                    return await DownloadTextureWithDiskCache(url, _imageDiskCache);
+                }
+
                 var rawData = await DownloadTextureRaw(url);
                 if (rawData == null)
                 {
@@ -744,7 +749,83 @@ namespace Nekoyume.Helper
             }
         }
 
-        private static Sprite CreateSprite(byte[] cachedTextureRaw)
+        /// <summary>기기에 저장한 이미지가 그대로인지 서버에 묻고, 바뀌었을 때만 새로 받는다.</summary>
+        private static async UniTask<Sprite> DownloadTextureWithDiskCache(string url, ImageDiskCache cache)
+        {
+            var saved = await UniTask.RunOnThreadPool(() => cache.Load(url));
+            var (data, eTag) = await DownloadImage(url, saved?.ETag);
+
+            // 기다리는 동안 다른 곳에서 같은 이미지를 먼저 받았을 수 있다.
+            if (CachedDownloadTextures.TryGetValue(url, out var sprite))
+            {
+                return sprite;
+            }
+
+            if (data == null && saved != null)
+            {
+                sprite = CreateSprite(saved.Data, nullIfBroken: true);
+                if (sprite != null)
+                {
+                    CachedDownloadTextures.Add(url, sprite);
+                    return sprite;
+                }
+
+                // 저장한 파일이 깨졌으면 지우고 처음부터 다시 받는다.
+                await UniTask.RunOnThreadPool(() => cache.Delete(url));
+                (data, eTag) = await DownloadImage(url, null);
+                if (CachedDownloadTextures.TryGetValue(url, out sprite))
+                {
+                    return sprite;
+                }
+            }
+
+            sprite = CreateSprite(data, nullIfBroken: true);
+            if (sprite == null)
+            {
+                NcDebug.LogError($"[DownloadTextureWithDiskCache] {url} is not an image.");
+                return null;
+            }
+
+            CachedDownloadTextures.Add(url, sprite);
+            UniTask.RunOnThreadPool(() => cache.Save(url, data, eTag), configureAwait: false).Forget();
+            return sprite;
+        }
+
+        /// <returns><paramref name="savedETag"/>의 이미지를 그대로 쓰면 되는 경우 data가 null이다.</returns>
+        private static async UniTask<(byte[] data, string eTag)> DownloadImage(string url, string savedETag)
+        {
+            using var req = UnityWebRequest.Get(url);
+            if (savedETag != null)
+            {
+                req.SetRequestHeader("If-None-Match", savedETag);
+            }
+
+            try
+            {
+                await req.SendWebRequest();
+            }
+            catch (UnityWebRequestException e)
+            {
+                // 서버에 물을 수 없으면 저장한 이미지를 쓴다. 304를 오류로 알리는 플랫폼이 있어도 같다.
+                if (savedETag != null &&
+                    (e.Result == UnityWebRequest.Result.ConnectionError || e.ResponseCode is 304 or >= 500))
+                {
+                    return (null, null);
+                }
+
+                // 원래 예외에는 받은 본문이 들어 있어, 이미지 내용이 로그에 남지 않게 바꿔 던진다.
+                throw new IOException($"{e.ResponseCode} {e.Error}");
+            }
+
+            if (savedETag != null && req.responseCode == 304)
+            {
+                return (null, null);
+            }
+
+            return (req.downloadHandler.data, req.GetResponseHeader("ETag"));
+        }
+
+        private static Sprite CreateSprite(byte[] cachedTextureRaw, bool nullIfBroken = false)
         {
             if (cachedTextureRaw == null)
             {
@@ -752,7 +833,12 @@ namespace Nekoyume.Helper
             }
 
             var myTexture = new Texture2D(0, 0, TextureFormat.RGBA32, false);
-            myTexture.LoadImage(cachedTextureRaw);
+            if (!myTexture.LoadImage(cachedTextureRaw) && nullIfBroken)
+            {
+                UnityEngine.Object.Destroy(myTexture);
+                return null;
+            }
+
             var result = Sprite.Create(
                 myTexture,
                 new Rect(0, 0, myTexture.width, myTexture.height),
@@ -765,17 +851,6 @@ namespace Nekoyume.Helper
             if (CachedDownloadTexturesRaw.TryGetValue(url, out var cachedTexture))
             {
                 return cachedTexture;
-            }
-
-            var cache = ImageDiskCache.IsCacheable(url) ? _imageDiskCache : null;
-            if (cache != null)
-            {
-                var saved = await UniTask.RunOnThreadPool(() => cache.Load(url));
-                if (saved != null)
-                {
-                    CachedDownloadTexturesRaw.TryAdd(url, saved);
-                    return saved;
-                }
             }
 
             var req = UnityWebRequestTexture.GetTexture(url);
@@ -795,11 +870,6 @@ namespace Nekoyume.Helper
 
             var data = ((DownloadHandlerTexture)req.downloadHandler).data;
             CachedDownloadTexturesRaw.TryAdd(url, data);
-            if (cache != null)
-            {
-                UniTask.RunOnThreadPool(() => cache.Save(url, data), configureAwait: false).Forget();
-            }
-
             return data;
         }
 
