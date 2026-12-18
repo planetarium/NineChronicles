@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Net;
+using System.Net.Http;
 using GraphQL;
 using GraphQL.Client.Http;
 using GraphQL.Client.Serializer.Newtonsoft;
@@ -22,7 +24,17 @@ namespace Nekoyume.GraphQL
                 return;
             }
 
-            _client = new GraphQLHttpClient(host, new NewtonsoftJsonSerializer());
+            // Ask for gzip/deflate and decompress transparently. Servers that compress (e.g. Mimir)
+            // then send far fewer bytes; servers that do not keep answering as before.
+            var options = new GraphQLHttpClientOptions
+            {
+                EndPoint = new Uri(host),
+                HttpMessageHandler = new HttpClientHandler
+                {
+                    AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                },
+            };
+            _client = new GraphQLHttpClient(options, new NewtonsoftJsonSerializer());
             NcDebug.Log($"[{nameof(NineChroniclesAPIClient)}] ApiClient initialized with host url: {host}.");
         }
 
