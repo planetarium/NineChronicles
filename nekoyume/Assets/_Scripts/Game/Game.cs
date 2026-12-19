@@ -224,6 +224,7 @@ namespace Nekoyume.Game
 
         protected override void Awake()
         {
+            ProcessSecurity.HardenCurrentProcess();
             PreAwake();
 
 #if !UNITY_EDITOR && UNITY_IOS
@@ -1779,7 +1780,7 @@ namespace Nekoyume.Game
             Analyzer.Instance.Track("Unity/Intro/Start/AgentInitialized");
 
             var settingPopup = Widget.Find<SettingPopup>();
-            settingPopup.UpdatePrivateKey(_commandLineOptions.PrivateKey);
+            settingPopup.UpdatePrivateKey(_commandLineOptions.GetPrivateKey());
         }
 
         public void OnAgentInitializeFailed()
