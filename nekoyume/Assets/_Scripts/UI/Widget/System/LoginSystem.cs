@@ -407,6 +407,29 @@ namespace Nekoyume.UI
                 return;
             }
 
+            ShowInternal();
+        }
+
+        public void Show(PrivateKey privateKey)
+        {
+            NcDebug.Log("[LoginSystem] Show(PrivateKey) invoked with " +
+                        $"privateKey({(privateKey is null ? "null" : privateKey.Address.ToString())}).");
+            AnalyzeCache.Reset();
+
+            //Auto login for miner, seed, launcher
+            if (privateKey is not null || Application.isBatchMode)
+            {
+                CreatePrivateKey(privateKey);
+                Close();
+
+                return;
+            }
+
+            ShowInternal();
+        }
+
+        private void ShowInternal()
+        {
 #if RUN_ON_MOBILE
             // 해당 함수를 호출했을 때에 유효한 Keystore가 있는 것을 기대하고 있음
             SetState(States.Login_Mobile);
@@ -492,6 +515,17 @@ namespace Nekoyume.UI
         {
             if (string.IsNullOrEmpty(privateKeyString))
             {
+                CreatePrivateKey((PrivateKey)null);
+                return;
+            }
+
+            CreatePrivateKey(new PrivateKey(ByteUtil.ParseHex(privateKeyString)));
+        }
+
+        private void CreatePrivateKey(PrivateKey privateKey)
+        {
+            if (privateKey is null)
+            {
                 if (KeyManager.Instance.TrySigninWithTheFirstRegisteredKey(passPhraseField.text))
                 {
                     return;
@@ -501,11 +535,9 @@ namespace Nekoyume.UI
             }
             else
             {
-                KeyManager.Instance.SignInAndRegister(
-                    new PrivateKey(ByteUtil.ParseHex(privateKeyString)),
-                    passPhraseField.text);
+                KeyManager.Instance.SignInAndRegister(privateKey, passPhraseField.text);
                 NcDebug.LogWarningFormat(
-                    "As --private-key option is used, keystore files are ignored.\n" +
+                    "A private key was supplied without a keystore; keystore files are ignored.\n" +
                     "Loaded key (address): {0}",
                     KeyManager.Instance.SignedInAddress
                 );
